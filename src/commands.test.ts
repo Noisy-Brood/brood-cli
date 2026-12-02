@@ -2013,12 +2013,26 @@ describe("rules file (#1729)", () => {
   it("files what is already there for one rule, by its id", async () => {
     const s = await signedIn({
       [api("file_existing")]: [
-        () => envelope({ id: ID(4), outcome: "continues", filed: 12 }),
+        () =>
+          envelope({
+            id: ID(4),
+            outcome: "continues",
+            filed: 12,
+            already: false,
+          }),
+        () =>
+          envelope({ id: ID(4), outcome: "filed", filed: 40, already: true }),
       ],
     });
     assert.equal(await run(s.io, ["rules", "file", ID(4)]), 0);
     assert.deepEqual(JSON.parse(s.sent.at(-1)!.body), { rule: ID(4) });
-    assert.match(s.out.at(-1)!, /12 emails filed so far\.$/);
+    assert.match(s.out.at(-1)!, /^Filing .* 12 emails filed so far\.$/);
+    // Finished before this call: said as nothing more moved (#1858).
+    assert.equal(await run(s.io, ["rules", "file", ID(4)]), 0);
+    assert.match(
+      s.out.at(-1)!,
+      /^It had finished filing, so nothing more was moved\. 40 emails/,
+    );
     assert.equal(await run(s.io, ["rules", "file", "nope"]), 1);
   });
 });
@@ -2133,10 +2147,14 @@ describe("preferences (#1729)", () => {
             arrival_hours: { hours: [8, 17], utc_offset_minutes: -300 },
           }),
       ],
-      [api("set_letter")]: [() => envelope({ letter: "week" })],
+      [api("set_letter")]: [
+        () => envelope({ letter: "week", already: false }),
+        () => envelope({ letter: "week", already: true }),
+      ],
       [api("set_first_proposals")]: [() => envelope({ outcome: "sent" })],
       [api("set_arrival_hours")]: [
-        () => envelope({ hours: [7], utc_offset_minutes: 60 }),
+        () => envelope({ hours: [7], utc_offset_minutes: 60, already: false }),
+        () => envelope({ hours: [7], utc_offset_minutes: 60, already: true }),
       ],
     });
     assert.equal(await run(s.io, ["preferences"]), 0);
@@ -2147,6 +2165,13 @@ describe("preferences (#1729)", () => {
     ]);
     assert.equal(await run(s.io, ["preferences", "letter", "week"]), 0);
     assert.deepEqual(JSON.parse(s.sent.at(-1)!.body), { letter: "week" });
+    assert.equal(s.out.at(-1), "From now on, a letter each week.");
+    // A choice that was already so says nothing changed (#1858).
+    assert.equal(await run(s.io, ["preferences", "letter", "week"]), 0);
+    assert.equal(
+      s.out.at(-1),
+      "It was a letter each week already, so nothing changed.",
+    );
     assert.equal(await run(s.io, ["preferences", "first-proposals", "off"]), 0);
     assert.deepEqual(JSON.parse(s.sent.at(-1)!.body), { wanted: false });
     assert.equal(
@@ -2165,6 +2190,12 @@ describe("preferences (#1729)", () => {
       hours: [7],
       utc_offset_minutes: -300,
     });
+    assert.equal(s.out.at(-1), "Batched mail comes back at 07:00, your time.");
+    assert.equal(await run(s.io, ["preferences", "hours", "7"]), 0);
+    assert.equal(
+      s.out.at(-1),
+      "Batched mail already comes back at 07:00, your time, so nothing changed.",
+    );
   });
 
   it("refuses another's account, a choice it lacks and an hour that is none, before calling", async () => {

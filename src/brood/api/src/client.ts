@@ -389,6 +389,8 @@ export type Hush = {
   /** Whether it was filed already, so nothing was installed: one active, in every mailbox its mail arrived in. */
   already: boolean;
   rules: { id: string; account: string }[];
+  /** Mailboxes this call installed its filter in; empty where it changed nothing. */
+  installed: string[];
   /** Mailboxes where its filter could not be installed; the rest are filed. */
   failed: string[];
   /** What was filed: its home's path, and the domain or address it covers. */
@@ -525,9 +527,13 @@ export type Answers = {
   set_rule_book: SetRuleBook;
   reset_rule_book: { outcome: RuleBookOutcome };
   get_preferences: Preferences;
-  set_letter: { letter: LetterChoice };
+  set_letter: { letter: LetterChoice; already: boolean };
   set_first_proposals: { outcome: FirstProposalsOutcome };
-  set_arrival_hours: { hours: number[]; utc_offset_minutes: number };
+  set_arrival_hours: {
+    hours: number[];
+    utc_offset_minutes: number;
+    already: boolean;
+  };
   list_programs: ListPrograms;
   disconnect_mailbox: ApprovalAsked;
   remove_never_quiet: ApprovalAsked;
@@ -639,6 +645,8 @@ export type FileExisting = {
   outcome: FileExistingOutcome;
   /** Filed of what was already there so far, by this call and any before. */
   filed: number;
+  /** Whether it had finished filing before this call, so this call filed nothing. */
+  already: boolean;
 };
 
 /** The rule book's numbers for this person. */

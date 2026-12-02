@@ -585,7 +585,7 @@ const rules: Run = async (io, style, options, args) => {
       await call(io, "file_existing", { ...owner(options), rule }),
       (f) =>
         io.out(
-          `${FILED_EXISTING[f.outcome]}${f.filed ? ` ${f.filed === 1 ? "One email" : `${f.filed} emails`} filed so far.` : ""}`,
+          `${f.already ? "It had finished filing, so nothing more was moved." : FILED_EXISTING[f.outcome]}${f.filed ? ` ${f.filed === 1 ? "One email" : `${f.filed} emails`} filed so far.` : ""}`,
         ),
     );
   }
@@ -1980,7 +1980,12 @@ const preferences: Run = async (io, style, options, args) => {
       io,
       style,
       await call(io, "set_letter", { letter: choice }),
-      (l) => io.out(`From now on, ${LETTER_SAID[l.letter]}.`),
+      (l) =>
+        io.out(
+          l.already
+            ? `It was ${LETTER_SAID[l.letter]} already, so nothing changed.`
+            : `From now on, ${LETTER_SAID[l.letter]}.`,
+        ),
     );
   }
   if (verb === "first-proposals") {
@@ -2022,7 +2027,9 @@ const preferences: Run = async (io, style, options, args) => {
       }),
       (h) =>
         io.out(
-          `Batched mail comes back at ${h.hours.map(clock).join(" and ")}, your time.`,
+          h.already
+            ? `Batched mail already comes back at ${h.hours.map(clock).join(" and ")}, your time, so nothing changed.`
+            : `Batched mail comes back at ${h.hours.map(clock).join(" and ")}, your time.`,
         ),
     );
   }
